@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-02T09:14+09:00",
+"updated": "2026-12-02T22:26+09:00",
 "latest_date": "2026-12-01",
 "rows": [
 {
@@ -129,5 +129,11 @@
 "checks": {}
 }
 ],
-"errors": []
+"errors": [
+"2026-08-21 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=34165): Read timed out. (read timeout=120)",
+"2026-08-20 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=44145): Read timed out. (read timeout=120)",
+"2026-08-19 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=60505): Read timed out. (read timeout=120)",
+"2026-08-18 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=33667): Read timed out. (read timeout=120)",
+"2026-08-14 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=38519): Read timed out. (read timeout=120)"
+]
 }
