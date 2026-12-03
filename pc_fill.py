@@ -8,6 +8,13 @@
   4) docs/·state/ 만 커밋한다(코드는 건드리지 않는다).
 실행:  .venv\\Scripts\\python pc_fill.py        (작업 스케줄러용: run_pc_fill.bat)
 기록:  output\\pc_fill.log (bat 로 실행할 때)
+
+과거분 모드(PC_BACKFILL=1, run_pc_backfill.bat):
+  2026-11-27부터 KOFIA가 GitHub 서버를 막아 GitHub 백필이 멈췄다. 이 PC가 하루 여러 번 나눠 채운다.
+  - 아직 없는 날짜를 최근부터 거꾸로 BACKFILL_FROM(기본 2021-12-01)까지, 한 번에 RUN_MINUTES(기본 80)분.
+  - 아침 06:00~09:59에는 돌지 않는다(매일 보충 실행이 먼저).
+  - NICE가 막혀 있으면 돌지 않고 12시간 쉰다(output\\backfill_pause.txt). 계속 두드리면 이 PC 인터넷까지 막힐 수 있어서다.
+  - 보충 실행과 동시에 돌지 않도록 output\\pc_run.lock 으로 서로 기다리거나 건너뛴다.
 """
 from __future__ import annotations
 
@@ -25,6 +32,10 @@ REPO = "goldsohnmin-alt/spc_rates"
 WAIT_MAX = 90      # 분
 POLL = 120         # 초
 NET_MAX = 60       # 분. 인터넷이 안 될 때 기다리는 최대 시간(작업 스케줄러 시간 제한 안에서)
+BACKFILL = os.environ.get("PC_BACKFILL") == "1"
+LOCK = os.path.join(BASE, "output", "pc_run.lock")
+LOCK_STALE = 5 * 60   # 분. 이보다 오래된 잠금은 꺼진 실행이 남긴 것으로 본다
+PAUSE_FILE = os.path.join(BASE, "output", "backfill_pause.txt")
 
 
 def log(*a):
@@ -89,13 +100,85 @@ def wait_for_actions() -> bool:
         time.sleep(POLL)
 
 
+def take_lock(wait_min: int) -> bool:
+    """보충 실행과 과거분 실행이 동시에 돌지 않게 잠근다. wait_min 분까지 기다리고, 못 잡으면 False."""
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    start = time.time()
+    while True:
+        try:
+            fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, f"{os.getpid()} {dt.datetime.now():%Y-%m-%d %H:%M} {'backfill' if BACKFILL else 'fill'}".encode())
+            os.close(fd)
+            return True
+        except FileExistsError:
+            age = (time.time() - os.path.getmtime(LOCK)) / 60
+            if age > LOCK_STALE:
+                log(f"{age:.0f}분 된 잠금 파일을 지웁니다(꺼진 실행이 남긴 것).")
+                os.remove(LOCK)
+                continue
+            if time.time() - start >= wait_min * 60:
+                return False
+            log("다른 PC 실행이 돌고 있어 기다립니다.")
+            time.sleep(POLL)
+
+
+def drop_lock():
+    try:
+        os.remove(LOCK)
+    except OSError:
+        pass
+
+
+def backfill_ready() -> bool:
+    """과거분 모드를 이번에 돌려도 되는가: 아침 시간·쉬는 기간·NICE 접속을 본다."""
+    now = dt.datetime.now()
+    if 6 <= now.hour < 10:
+        log("아침 06:00~09:59에는 과거분을 채우지 않습니다(매일 보충 실행이 먼저).")
+        return False
+    if os.path.exists(PAUSE_FILE):
+        with open(PAUSE_FILE, encoding="utf-8") as f:
+            until = dt.datetime.fromisoformat(f.read().split()[0])
+        if now < until:
+            log(f"NICE 차단으로 {until:%m-%d %H:%M}까지 과거분을 쉽니다.")
+            return False
+        os.remove(PAUSE_FILE)
+    sys.path.insert(0, BASE)
+    import agencies
+    if not agencies.probe_nice():
+        until = now + dt.timedelta(hours=12)
+        with open(PAUSE_FILE, "w", encoding="utf-8") as f:
+            f.write(f"{until.isoformat(timespec='minutes')} {agencies.NICE_OFF}\n")
+        log(f"{agencies.NICE_OFF}. 이 PC 인터넷까지 막히지 않게 {until:%m-%d %H:%M}까지 과거분을 쉽니다.")
+        return False
+    return True
+
+
 def main() -> int:
-    log("PC 보충 실행 시작")
+    log("PC 과거분 실행 시작" if BACKFILL else "PC 보충 실행 시작")
+    if BACKFILL and not backfill_ready():
+        return 0
+    # 과거분은 보충 실행이 돌고 있으면 이번 차례를 건너뛴다. 보충 실행은 과거분이 끝날 때까지 기다린다.
+    if not take_lock(0 if BACKFILL else 120):
+        log("다른 PC 실행이 돌고 있어 이번에는 건너뜁니다." if BACKFILL else "과거분 실행이 120분 넘게 끝나지 않아 건너뜁니다.")
+        return 0 if BACKFILL else 1
+    try:
+        return _run()
+    finally:
+        drop_lock()
+
+
+def _run() -> int:
     if not wait_for_actions():
         return 1
     git("pull", "--rebase", "--autostash", "-q")
 
-    os.environ.update(REDO_ONLY="1", REDO_DAYS=os.environ.get("REDO_DAYS", "20"), RUN_MINUTES="60")
+    if BACKFILL:
+        os.environ.update(BACKFILL_DAYS=os.environ.get("BACKFILL_DAYS", "60"),
+                          BACKFILL_FROM=os.environ.get("BACKFILL_FROM", "2021-12-01"),
+                          RUN_MINUTES=os.environ.get("RUN_MINUTES", "80"),
+                          REDO_DAYS=os.environ.get("REDO_DAYS", "5"))
+    else:
+        os.environ.update(REDO_ONLY="1", REDO_DAYS=os.environ.get("REDO_DAYS", "20"), RUN_MINUTES="60")
     sys.path.insert(0, BASE)
     import run_daily
     run_daily.main()
@@ -104,7 +187,7 @@ def main() -> int:
         log("바뀐 결과가 없습니다.")
         return 0
     git("add", "--", "docs", "state")
-    git("commit", "-q", "-m", f"PC fill {dt.date.today().isoformat()}")
+    git("commit", "-q", "-m", f"PC {'backfill' if BACKFILL else 'fill'} {dt.date.today().isoformat()}")
     if not wait_for_actions():
         log("올리기 직전 GitHub 실행이 끝나지 않아, 커밋만 해 두었습니다. 다음 실행 때 함께 올라갑니다.")
         return 1
