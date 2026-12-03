@@ -142,6 +142,11 @@ def backfill_ready() -> bool:
             log(f"NICE 차단으로 {until:%m-%d %H:%M}까지 과거분을 쉽니다.")
             return False
         os.remove(PAUSE_FILE)
+    # 잠자기에서 깨어난 직후에는 인터넷이 아직 안 붙어 있다. 이것을 NICE 차단으로 오해하지 않게 먼저 기다린다
+    # (2026-12-03 13:08: 깨어난 지 몇 초 만에 돌아 ConnectionError → 12시간 쉼으로 잘못 들어감)
+    if not wait_online():
+        log(f"인터넷이 {NET_MAX}분 넘게 연결되지 않아 이번에는 건너뜁니다.")
+        return False
     sys.path.insert(0, BASE)
     import agencies
     if not agencies.probe_nice():
