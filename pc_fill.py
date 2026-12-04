@@ -19,11 +19,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import faulthandler
 import json
 import os
 import subprocess
 import sys
 import socket
+import threading
 import time
 import urllib.request
 
@@ -129,6 +131,23 @@ def drop_lock():
         pass
 
 
+def watchdog(minutes: float) -> threading.Timer:
+    """수집이 minutes 분을 넘기면 어디서 멈췄는지 로그에 남기고 이 실행(Chrome 포함)을 끝낸다.
+    2026-12-03 16:18: 인터넷이 불안정할 때 과거분 실행이 아무 기록 없이 멈춰 PC가 잠들 때까지 2시간 가까이 멈춰 있었다.
+    이미 끝낸 날짜는 저장돼 있으므로, 다음 실행이 docs/·state/ 를 함께 커밋한다."""
+    def fire():
+        log(f"수집이 {minutes:.0f}분을 넘겨 멈춘 것으로 보고 끝냅니다. 멈춘 곳:")
+        faulthandler.dump_traceback(file=sys.stdout, all_threads=True)
+        sys.stdout.flush()
+        drop_lock()
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(os.getpid())], capture_output=True)
+        os._exit(1)
+    t = threading.Timer(minutes * 60, fire)
+    t.daemon = True
+    t.start()
+    return t
+
+
 def backfill_ready() -> bool:
     """과거분 모드를 이번에 돌려도 되는가: 아침 시간·쉬는 기간·NICE 접속을 본다."""
     now = dt.datetime.now()
@@ -186,7 +205,11 @@ def _run() -> int:
         os.environ.update(REDO_ONLY="1", REDO_DAYS=os.environ.get("REDO_DAYS", "20"), RUN_MINUTES="60")
     sys.path.insert(0, BASE)
     import run_daily
-    run_daily.main()
+    dog = watchdog(float(os.environ["RUN_MINUTES"]) + 30)
+    try:
+        run_daily.main()
+    finally:
+        dog.cancel()
 
     if not git("status", "--porcelain", "--", "docs", "state").stdout.strip():
         log("바뀐 결과가 없습니다.")
