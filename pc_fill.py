@@ -15,6 +15,11 @@
   - 아침 06:00~09:59에는 돌지 않는다(매일 보충 실행이 먼저).
   - NICE가 막혀 있으면 돌지 않고 12시간 쉰다(output\\backfill_pause.txt). 계속 두드리면 이 PC 인터넷까지 막힐 수 있어서다.
   - 보충 실행과 동시에 돌지 않도록 output\\pc_run.lock 으로 서로 기다리거나 건너뛴다.
+
+연속 실행(PC_CONTINUOUS=1, 2026-12-04부터 이 방식. 예약 없이 사용자가 요청할 때 작업을 수동으로 시작):
+  - RUN_MINUTES(80분)씩 채우고 올리기를 되풀이한다. 도는 동안 PC가 잠들지 않게 한다.
+  - 멈추는 때: output\\backfill_stop.txt 가 생기면(사용자 '멈춰'), 다음 07:30이 되면(아침 보충 실행 전),
+    더 채울 날짜가 없으면, NICE가 막히면, 한 번 실행이 연달아 3번 실패하면.
 """
 from __future__ import annotations
 
@@ -38,6 +43,10 @@ BACKFILL = os.environ.get("PC_BACKFILL") == "1"
 LOCK = os.path.join(BASE, "output", "pc_run.lock")
 LOCK_STALE = 5 * 60   # 분. 이보다 오래된 잠금은 꺼진 실행이 남긴 것으로 본다
 PAUSE_FILE = os.path.join(BASE, "output", "backfill_pause.txt")
+CONTINUOUS = BACKFILL and os.environ.get("PC_CONTINUOUS") == "1"
+STOP_FILE = os.path.join(BASE, "output", "backfill_stop.txt")
+END_AT = dt.time(7, 30)   # 연속 실행은 다음 이 시각 전에 끝낸다(아침 보충 실행 07:30, 업무 시작 08:00 전)
+changed = False           # 마지막 _run() 이 새 결과를 만들었는가
 
 
 def log(*a):
@@ -151,7 +160,7 @@ def watchdog(minutes: float) -> threading.Timer:
 def backfill_ready() -> bool:
     """과거분 모드를 이번에 돌려도 되는가: 아침 시간·쉬는 기간·NICE 접속을 본다."""
     now = dt.datetime.now()
-    if 6 <= now.hour < 10:
+    if 6 <= now.hour < 10 and not CONTINUOUS:
         log("아침 06:00~09:59에는 과거분을 채우지 않습니다(매일 보충 실행이 먼저).")
         return False
     if os.path.exists(PAUSE_FILE):
@@ -177,7 +186,72 @@ def backfill_ready() -> bool:
     return True
 
 
+def keep_awake(on: bool):
+    """도는 동안 PC가 잠들지 않게 한다(화면은 꺼져도 됨). 덮개를 닫으면 이것과 상관없이 잠든다."""
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def continuous() -> int:
+    now = dt.datetime.now()
+    end = dt.datetime.combine(now.date(), END_AT)
+    if now >= end - dt.timedelta(minutes=20):
+        end += dt.timedelta(days=1)
+    if os.path.exists(STOP_FILE):
+        os.remove(STOP_FILE)
+    log(f"PC 과거분 연속 실행 시작 (멈춤 요청이 없으면 {end:%m-%d %H:%M} 전에 끝냄)")
+    keep_awake(True)
+    fails, why = 0, ""
+    try:
+        while True:
+            left = (end - dt.datetime.now()).total_seconds() / 60 - 15   # 올리기 여유 15분
+            if os.path.exists(STOP_FILE):
+                why = "멈춤 요청"
+                break
+            if left < 20:
+                why = f"{END_AT:%H:%M} 전 종료 시각"
+                break
+            if not backfill_ready():
+                why = "준비 안 됨(NICE 차단 또는 인터넷)"
+                break
+            if not take_lock(120):
+                why = "보충 실행이 120분 넘게 끝나지 않음"
+                break
+            os.environ["RUN_MINUTES"] = str(int(min(80, left - 10)))
+            os.environ["STOP_FILE"] = STOP_FILE
+            try:
+                rc = _run()
+                fails = 0 if rc == 0 else fails + 1
+            except Exception as e:  # noqa: BLE001
+                log("이번 차례 실패:", e)
+                if os.path.isdir(os.path.join(BASE, ".git", "rebase-merge")) or os.path.isdir(os.path.join(BASE, ".git", "rebase-apply")):
+                    git("rebase", "--abort", check=False)
+                fails += 1
+            finally:
+                drop_lock()
+            if fails >= 3:
+                why = "연달아 3번 실패"
+                break
+            if os.path.exists(STOP_FILE):
+                why = "멈춤 요청"
+                break
+            if fails == 0 and not changed:
+                why = "더 채울 날짜 없음"
+                break
+            if fails:
+                time.sleep(600)
+    finally:
+        keep_awake(False)
+    log(f"PC 과거분 연속 실행 끝: {why}")
+    return 0 if fails < 3 else 1
+
+
 def main() -> int:
+    if CONTINUOUS:
+        return continuous()
     log("PC 과거분 실행 시작" if BACKFILL else "PC 보충 실행 시작")
     if BACKFILL and not backfill_ready():
         return 0
@@ -192,6 +266,8 @@ def main() -> int:
 
 
 def _run() -> int:
+    global changed
+    changed = False
     if not wait_for_actions():
         return 1
     git("pull", "--rebase", "--autostash", "-q")
@@ -214,6 +290,7 @@ def _run() -> int:
     if not git("status", "--porcelain", "--", "docs", "state").stdout.strip():
         log("바뀐 결과가 없습니다.")
         return 0
+    changed = True
     git("add", "--", "docs", "state")
     git("commit", "-q", "-m", f"PC {'backfill' if BACKFILL else 'fill'} {dt.date.today().isoformat()}")
     if not wait_for_actions():

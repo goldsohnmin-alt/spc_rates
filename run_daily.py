@@ -146,7 +146,12 @@ def main():
     # GitHub Actions 시간 제한에 걸리면 결과가 커밋되지 않으므로, RUN_MINUTES 가 지나면 새 날짜를 시작하지 않는다.
     limit = float(os.environ.get("RUN_MINUTES", "0") or 0)
     started = dt.datetime.now()
+    stop_file = os.environ.get("STOP_FILE", "")     # PC 과거분 연속 실행: 이 파일이 생기면 다음 날짜를 시작하지 않는다
     for d in days:
+        if stop_file and os.path.exists(stop_file):
+            left = [x.isoformat() for x in days if x >= d]
+            errors.append(f"멈춤 요청으로 {len(left)}일 남김({left[0]}~{left[-1]}).")
+            break
         if limit and (dt.datetime.now() - started).total_seconds() > limit * 60:
             left = [x.isoformat() for x in days if x >= d]
             errors.append(f"시간 제한으로 {len(left)}일 남김({left[0]}~{left[-1]}). 남은 기간으로 다시 실행해 주세요.")
