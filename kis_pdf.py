@@ -69,6 +69,48 @@ def _site(text: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+# 옛 서식(대략 2025년 초 이전): '주요 평가요소' 제목 없이 평가 의견 문단이
+# '다음 요인을 고려하여 … 부여한다.' / '다음의 사항을 고려하여 … 유지한다.' / '주요 고려사항은 다음과 같다.'로 끝나고,
+# 그 아래 근거가 글머리표 줄로 온다. 글머리표 글자는 PDF에서 빠져 줄 앞 공백만 남는다(2023-01-10 티에스화이트).
+# 근거가 길면 다음 줄로 이어지는데, 이어지는 줄은 앞 공백 없이 시작한다(2022-09-20 에스지씨이테크건설).
+# '아래의 사항을 고려하여'(2024-02-20 뉴스타촉진), 글머리표 없는 '주요평가요소 … 주요 평가 요소는 다음과 같다.'(2024-06-12 와이비남천)도 있다.
+# 낱말 중간에 줄바꿈이 끼기도 한다('다\n음의 사항', '아\n래의'). '요소를'(2023-08-17 제이부르크제오차)도 있다.
+OLD_INTRO = re.compile(r"(?:(?:다\s*음|아\s*래)\s*(?:의\s*)?(?:요\s*인|사\s*항|요\s*소)\s*(?:을|를)\s*고\s*려\s*하\s*여"
+                       r"|다\s*음\s*과\s*같)[^.]*?다\s*\.")
+BULLET_CH = "•⚫●▪■◦○-"   # \uf0xx: 글꼴 전용 글머리표(2019-07-12 엠에스위례제일차)
+
+
+def _old_factors(text: str, end: str) -> list[str]:
+    # 등급 문장('…의 신용등급을 … 고려하여 … 부여한다.') 바로 뒤가 근거 목록이다. 앞 400자 안에 '등급'이 있는 것만 쓴다.
+    intro = next((i for i in OLD_INTRO.finditer(text)
+                  if re.search(r"등\s*급", text[max(0, i.start() - 400):i.end()])), None)
+    if not intro:
+        return []
+    body = re.split(end, text[intro.end():], maxsplit=1)[0]
+    items, cur, prev_blank = [], None, True
+    for line in body.split("\n"):
+        if not line.strip():
+            if cur:
+                items.append(cur)
+                cur = None
+            prev_blank = True
+            continue
+        starts_item = line[:1].isspace() or line.lstrip()[:1] in BULLET_CH
+        if starts_item:
+            if cur:
+                items.append(cur)
+            cur = line.lstrip().lstrip(BULLET_CH).lstrip() + "\n"   # 줄 끝 공백은 그대로(join_lines 띄어쓰기 판단)
+        elif cur is not None and not prev_blank:
+            cur += line + "\n"
+        else:
+            break          # 글머리표 뒤 빈 줄 다음에 들여쓰기 없는 새 문단 -> 근거 끝
+        prev_blank = False
+    if cur:
+        items.append(cur)
+    out = [re.split(r"\s\d{1,2}(?:\s|$)", join_lines(b))[0].strip() for b in items]
+    return [f for f in out if len(f) >= 6]
+
+
 def parse(text: str) -> dict:
     out = {}
     head = re.split(r"신용등급\s*기부여\s*내역|주요\s*평가요소", text)[0]
@@ -86,6 +128,10 @@ def parse(text: str) -> dict:
         bullets = re.split(r"•\s*", m.group(1))[1:]
         # 각주 번호와 그 뒤 쪽머리(예: '... 채무인수 1 하이드인덕평제일차(주)')를 자른다
         out["factors"] = [re.split(r"\s\d{1,2}(?:\s|$)", join_lines(b))[0].strip() for b in bullets if b.strip()]
+    if not out.get("factors"):
+        f = _old_factors(text, end)
+        if f:
+            out["factors"] = f
     m = re.search(r"주관회사\s+(\S+)", text)
     if m:
         out["arranger"] = m.group(1)
