@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-08T14:11+09:00",
+"updated": "2026-12-08T15:22+09:00",
 "latest_date": "2026-12-07",
 "rows": [
 {
@@ -25,6 +25,12 @@
 }
 ],
 "errors": [
-"시간 제한으로 18일 남김(2021-08-23~2021-07-28). 남은 기간으로 다시 실행해 주세요."
+"2021-07-16 처리 실패: TimeoutError: KOFIA 표가 준비되지 않음(줄 수 0)",
+"2021-07-15 처리 실패: TimeoutError: KOFIA 표가 준비되지 않음(줄 수 658)",
+"2021-07-14 처리 실패: TimeoutError: KOFIA 표가 준비되지 않음(줄 수 0)",
+"2021-07-13 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=51334): Read timed out. (read timeout=120)",
+"2021-07-12 처리 실패: UnexpectedAlertPresentException: Alert Text: WebSquare is not defined\nMessage: unexpected alert open: {Alert text : WebSquare is not defined}\n  (Session info: chrome=158.0.8127.108)\nStacktrace:\nSymbols not available. Dumping unresolved backtrace:\n\t(No symbol) [0x7ff7441a2c85]\n\t(No symbol) [0x7ff7440a4b20]\n\t(No symbol) [0x7ff743f14313]\n\t(No symbol) [0x7ff743f49385]\n\t(No symbol) [0x7ff743f2d3f1]\n\t(No symbol) [0x7ff743f2e723]\n\t(No symbol) [0x7ff744606cdf]\n\t(No symbol) [0x7ff7446283b8]\n\t(No symbol) [0x7ff74461ca88]\n\t(No symbol) [0x7ff7442caede]\n\t(No symbol) [0x7ff7440b4003]\n\t(No symbol) [0x7ff7440aebd4]\n\t(No symbol) [0x7ff7440aed64]\n\t(No symbol) [0x7ff74409796c]\n\t(No symbol) [0x7ff8e5647374]\n\t(No symbol) [0x7ff8e61fcc91]\n",
+"2021-07-09 처리 실패: ReadTimeoutError: HTTPConnectionPool(host='localhost', port=51647): Read timed out. (read timeout=120)",
+"멈춤 요청으로 15일 남김(2021-07-28~2021-07-08)."
 ]
 }
