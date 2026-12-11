@@ -163,58 +163,6 @@
 }
 },
 {
-"A": "시노코에스에프제삼차(유)",
-"B": "ABCP",
-"C": null,
-"D": null,
-"E": null,
-"F": "2021-01-27",
-"G": "2021-04-27",
-"H": 90,
-"I": null,
-"J": null,
-"K": "A1",
-"L": null,
-"M": 0.0101,
-"N": 0.0101,
-"O": null,
-"P": null,
-"Q": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회); 평가 문서에 이번 발행 회차가 없어 회차·발행액 공란; 한신평 조회 실패: 504 Server Error: Gateway Timeout for url: https://www.kisrating.com/ratingsSearch/corp_presearch.json",
-"verdict": "확인 필요",
-"checks": {
-"D": "유동화 유형 확인 필요",
-"I": "주관회사 확인 필요",
-"O": "사업지를 찾지 못함",
-"J": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회)"
-}
-},
-{
-"A": "아이비글로벌제십구차㈜",
-"B": "ABCP",
-"C": null,
-"D": null,
-"E": null,
-"F": "2021-01-27",
-"G": "2022-01-26",
-"H": 364,
-"I": null,
-"J": null,
-"K": "A1",
-"L": null,
-"M": 0.0086,
-"N": 0.0087,
-"O": null,
-"P": null,
-"Q": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회); 평가 문서에 이번 발행 회차가 없어 회차·발행액 공란; 한신평 조회 실패: 504 Server Error: Gateway Timeout for url: https://www.kisrating.com/ratingsSearch/corp_overview.do",
-"verdict": "확인 필요",
-"checks": {
-"D": "유동화 유형 확인 필요",
-"I": "주관회사 확인 필요",
-"O": "사업지를 찾지 못함",
-"J": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회)"
-}
-},
-{
 "A": "해피얼스제일차㈜",
 "B": "ABCP",
 "C": "제1-2회차",
@@ -376,32 +324,6 @@
 }
 },
 {
-"A": "빅아이제십육차㈜",
-"B": "ABCP",
-"C": null,
-"D": null,
-"E": null,
-"F": "2021-01-29",
-"G": "2022-01-28",
-"H": 364,
-"I": null,
-"J": null,
-"K": "A1",
-"L": null,
-"M": 0.0087,
-"N": 0.0088,
-"O": null,
-"P": null,
-"Q": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회); 평가 문서에 이번 발행 회차가 없어 회차·발행액 공란; 한신평 조회 실패: 504 Server Error: Gateway Timeout for url: https://www.kisrating.com/ratingsSearch/corp_presearch.json",
-"verdict": "확인 필요",
-"checks": {
-"D": "유동화 유형 확인 필요",
-"I": "주관회사 확인 필요",
-"O": "사업지를 찾지 못함",
-"J": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회)"
-}
-},
-{
 "A": "오션베스트빌㈜",
 "B": "ABCP",
 "C": null,
@@ -538,60 +460,7 @@
 }
 }
 ],
-"2021-02-03": [
-{
-"A": "에프엔원동오산㈜",
-"B": "ABSTB",
-"C": null,
-"D": null,
-"E": null,
-"F": "2021-02-03",
-"G": "2021-02-26",
-"H": 23,
-"I": null,
-"J": null,
-"K": "A1",
-"L": null,
-"M": 0.01,
-"N": 0.01,
-"O": null,
-"P": null,
-"Q": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회); 평가 문서에 이번 발행 회차가 없어 회차·발행액 공란; NICE 조회 실패: HTTPSConnectionPool(host='www.nicerating.com', port=443): Max retries exceeded with url: /disclosure/assetDetailSearch.do?searchType=cmpNmCheck&searchText=%EC%97%90%ED%94%84%EC%97%94%EC%9B%90%EB%8F%99%EC%98%A4%EC%82%B0 (Caused by NameResolutionError(\"HTTPSConnection(host='www.nicerating.com', port=443): Failed to resolve 'www.nicerating.com' ([Errno 11001] getaddrinfo failed)\")); 한신평 조회 실패: HTTPSConnectionPool(host='www.kisrating.com', port=443): Max retries exceeded with url: /ratingsSearch/corp_presearch.json (Caused by NameResolutionError(\"HTTPSConnection(host='www.kisrating.com', port=443): Failed to resolve 'www.kisrating.com' ([Errno 11001] getaddrinfo failed)\"))",
-"verdict": "확인 필요",
-"checks": {
-"D": "유동화 유형 확인 필요",
-"I": "주관회사 확인 필요",
-"O": "사업지를 찾지 못함",
-"J": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회)"
-}
-},
-{
-"A": "엠케이드림제칠차㈜",
-"B": "ABSTB",
-"C": null,
-"D": null,
-"E": null,
-"F": "2021-02-03",
-"G": "2021-03-03",
-"H": 28,
-"I": null,
-"J": null,
-"K": "A1",
-"L": null,
-"M": 0.012,
-"N": 0.012,
-"O": null,
-"P": null,
-"Q": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회); 평가 문서에 이번 발행 회차가 없어 회차·발행액 공란; NICE 조회 실패: HTTPSConnectionPool(host='www.nicerating.com', port=443): Max retries exceeded with url: /disclosure/assetDetailSearch.do?searchType=cmpNmCheck&searchText=%EC%97%A0%EC%BC%80%EC%9D%B4%EB%93%9C%EB%A6%BC%EC%A0%9C%EC%B9%A0%EC%B0%A8 (Caused by NameResolutionError(\"HTTPSConnection(host='www.nicerating.com', port=443): Failed to resolve 'www.nicerating.com' ([Errno 11001] getaddrinfo failed)\")); 한신평 조회 실패: HTTPSConnectionPool(host='www.kisrating.com', port=443): Max retries exceeded with url: /ratingsSearch/corp_presearch.json (Caused by NameResolutionError(\"HTTPSConnection(host='www.kisrating.com', port=443): Failed to resolve 'www.kisrating.com' ([Errno 11001] getaddrinfo failed)\"))",
-"verdict": "확인 필요",
-"checks": {
-"D": "유동화 유형 확인 필요",
-"I": "주관회사 확인 필요",
-"O": "사업지를 찾지 못함",
-"J": "평가사 사이트 조회 실패로 판정 못 함(다음 실행 때 자동으로 다시 조회)"
-}
-}
-],
+"2021-02-03": [],
 "2021-02-04": [
 {
 "A": "기은센구조화제십이차㈜",
