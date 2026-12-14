@@ -80,15 +80,19 @@ def save_json(path, obj):
 
 
 def failed_days(hist: dict, nice_ok: bool = True) -> list[dt.date]:
-    """다시 만들 날짜(최근 순): 평가사 조회 실패 줄이 남은 날짜 + 최근 7일 안의 '평가 문서 없음' 줄이 있는 날짜.
+    """다시 만들 날짜(최근 순): 평가사 조회 실패 줄이 남은 날짜 + 최근 7일 안의 '평가 문서 없음' 줄이 있는 날짜
+    + 최근 14일 안의 '평가 문서에 이번 발행 회차가 없음' 줄이 있는 날짜(발행 며칠 뒤 평가사가 문서를 올리면 채워진다).
     nice_ok=False(이번 실행에서 NICE가 막힘)면 NICE 말고 다른 곳(한신평) 실패가 있는 날짜만 고른다."""
-    recent = (dt.datetime.now(KST).date() - dt.timedelta(7)).isoformat()
+    today = dt.datetime.now(KST).date()
+    recent = (today - dt.timedelta(7)).isoformat()
+    recent14 = (today - dt.timedelta(14)).isoformat()
 
     def need(d, r):
         q = r.get("Q") or ""
         if not nice_ok:
             return "한신평 조회 실패" in q or "kis PDF 조회 실패" in q
-        return "조회 실패" in q or (d >= recent and r.get("verdict") == "확인 필요")
+        return ("조회 실패" in q or (d >= recent and r.get("verdict") == "확인 필요")
+                or (d >= recent14 and "이번 발행 회차가 없어" in q))
     bad = {d for d, rows in hist.items() if any(need(d, r) for r in rows)}
     if nice_ok:      # NICE가 열려 있으면 'NICE 확인 대기' 날짜도 다시 만든다
         bad |= set(load_json(WAIT, {}))
