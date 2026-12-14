@@ -43,6 +43,16 @@ def bare(s) -> str:
     return re.sub(r"\s+|㈜|\(주\)|\(유\)|주식회사", "", str(s or ""))
 
 
+# 이름이 바뀐 같은 시공사(옛 이름 -> 새 이름). J 칸은 그때 문서의 이름 그대로 두고, 장부 직전 줄과 비교할 때만 같은 회사로 본다.
+# 과거채우기는 최근 줄을 '직전 줄'로 보므로 이름 변경 전 날짜가 모두 노란색이 됐다(2026-12-14, 55칸).
+FORMER_NAMES = {"한라": "에이치엘디앤아이한라", "한화건설": "한화", "효성": "효성중공업"}
+
+
+def same_company(a, b) -> bool:
+    x, y = bare(a), bare(b)
+    return x == y or FORMER_NAMES.get(x) == y or FORMER_NAMES.get(y) == x
+
+
 def days_between(a: dt.date, b: dt.date) -> int:
     return (b - a).days
 
@@ -198,7 +208,7 @@ class Builder:
             chk["I"] = "주관회사 확인 필요"
         # J
         v["J"] = builder
-        same_builder = prior and bare(prior.values.get("J")) == bare(builder)
+        same_builder = prior and same_company(prior.values.get("J"), builder)
         if prior and not same_builder:
             chk["J"] = f"장부 직전 줄 시공사({prior.values.get('J')})와 다름"
         # K: SPC 등급(KOFIA)

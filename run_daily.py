@@ -34,6 +34,7 @@ DOCS = os.path.join(BASE, "docs")
 HIST = os.path.join(DOCS, "history.json")
 DATA = os.path.join(DOCS, "data.json")
 WAIT = os.path.join(BASE, "state", "nice_wait.json")   # NICE 확인 대기 {발행일: [SPC]} (커밋한다)
+REBUILD_DONE = os.path.join(BASE, "state", "rebuild_done.json")   # 다시 만든 날짜 {기간: [날짜]} (커밋한다)
 KST = dt.timezone(dt.timedelta(hours=9))
 
 
@@ -121,6 +122,17 @@ def _target_days(hist: dict, hol, nice_ok: bool = True) -> list[dt.date]:
         b = dt.date.fromisoformat(e) if e else prev_bday(today, hol)
         return [a + dt.timedelta(n) for n in range((b - a).days + 1) if is_bday(a + dt.timedelta(n), hol)]
     n = int(os.environ.get("BACKFILL_DAYS", "0") or 0)
+    # 다시 만들기(REBUILD=시작:끝): 그 기간에 노란 칸이 있는 날짜를 최근부터, 아직 다시 만들지 않은 것만.
+    # 규칙을 고친 뒤 과거채우기로 만든 날짜를 고칠 때 쓴다(2026-12-14 사업지 옛 서식·시공사 옛 이름).
+    # 다 끝나면 보통 과거채우기로 이어진다. 한 날짜를 다시 만들면 REBUILD_DONE 에 적어 되풀이하지 않는다.
+    rb = os.environ.get("REBUILD", "").strip()
+    if rb and n:
+        a, b = rb.split(":")
+        done = set(load_json(REBUILD_DONE, {}).get(rb, []))
+        todo = [dt.date.fromisoformat(d) for d in sorted(hist, reverse=True)
+                if a <= d <= b and d not in done and any(r.get("checks") for r in hist[d])][:n]
+        if todo:
+            return todo
     if n:
         stop = dt.date.fromisoformat(os.environ.get("BACKFILL_FROM", "") or "2024-11-18")
         d, out = prev_bday(today, hol), []
@@ -174,6 +186,11 @@ def main():
             if r["verdict"] == "예":
                 table.update(rec)
         hist[d.isoformat()] = rows
+        rb = os.environ.get("REBUILD", "").strip()
+        if rb:
+            log_rb = load_json(REBUILD_DONE, {})
+            log_rb[rb] = sorted(set(log_rb.get(rb, [])) | {d.isoformat()})
+            save_json(REBUILD_DONE, log_rb)
         wait = load_json(WAIT, {})
         wait.pop(d.isoformat(), None)            # 이 날짜를 다시 만들었으니 예전 대기 목록은 지운다
         if make_rows.NICE_WAIT.get(d.isoformat()):

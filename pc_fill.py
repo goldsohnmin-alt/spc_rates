@@ -290,7 +290,9 @@ def _run() -> int:
     if not git("status", "--porcelain", "--", "docs", "state").stdout.strip():
         log("바뀐 결과가 없습니다.")
         return 0
-    changed = True
+    # data.json 은 실행 시각만 바뀌어도 달라진다. 연속 실행이 '다시 조회'만 되풀이하며 멈추지 않는 일이 없게
+    # history.json·state/ 가 바뀌었을 때만 새 결과로 본다(2026-12-14 09:27~09:51 최근 3일만 1~2분마다 되풀이).
+    changed = bool(git("status", "--porcelain", "--", "docs/history.json", "state").stdout.strip())
     git("add", "--", "docs", "state")
     git("commit", "-q", "-m", f"PC {'backfill' if BACKFILL else 'fill'} {dt.date.today().isoformat()}")
     if not wait_for_actions():

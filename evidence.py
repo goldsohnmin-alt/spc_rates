@@ -27,6 +27,7 @@ from kr import Kr
 BASE = os.path.dirname(os.path.abspath(__file__))
 PDF_DIR = os.path.join(BASE, "output", "pdf")
 LIST_CACHE = os.path.join(PDF_DIR, "listings.json")
+SITE_V = 2   # kis_pdf._site 규칙 판. 올리면 사업지가 비어 있던 한신평 문서를 다시 읽는다
 MAX_DOCS = 4   # 출처별로 발행일 이전 문서를 최대 몇 개까지 읽을지
 SOURCES = ("nice", "kr", "kis")
 # 한기평은 USE_KR=1 일 때만 묻는다(2026-11-20: GitHub 비교 시험으로 확인한 뒤 매일 실행에 켤 예정)
@@ -210,7 +211,17 @@ class Evidence:
         pdf, js = base + ".pdf", base + ".json"
         if os.path.exists(js):
             with open(js, encoding="utf-8") as f:
-                return json.load(f)
+                j = json.load(f)
+            # 사업지 규칙이 바뀐 뒤(옛 서식 문장, 2026-12-14) 예전에 사업지를 못 찾은 한신평 문서는 한 번 다시 찾는다
+            if src == "kis" and not j.get("site") and j.get("site_v", 1) < SITE_V and os.path.exists(pdf):
+                try:
+                    j["site"], j["site_from"] = kis_pdf._site(kis_pdf.read_text(pdf))
+                except Exception:
+                    pass
+                j["site_v"] = SITE_V
+                with open(js, "w", encoding="utf-8") as f:
+                    json.dump(j, f, ensure_ascii=False)
+            return j
         if not os.path.exists(pdf):
             if src == "kr" and getattr(self, "_kr_down", ""):
                 return None
