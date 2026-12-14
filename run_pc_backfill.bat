@@ -4,6 +4,8 @@ rem Stops when output\backfill_stop.txt appears, before the next 07:30, or when 
 cd /d C:\dev\spc_rates
 if not exist output mkdir output
 set PYTHONIOENCODING=utf-8
+rem Ask KR (Korea Ratings) too, like the GitHub workflows.
+set USE_KR=1
 set PC_BACKFILL=1
 set PC_CONTINUOUS=1
 rem Go back as far as KOFIA has data (holidays.csv covers 2015 onward).
