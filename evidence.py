@@ -189,6 +189,14 @@ class Evidence:
                         out["docs"].append(dict(src="kis", id=s["fileName"], date=f"{w[:4]}-{w[4:6]}-{w[6:]}", item=s))
             except Exception as e:
                 out["errors"].append(f"한신평 조회 실패: {e}")
+        # 예전에 받은 목록의 문서는 버리지 않고 합친다. 평가사가 만기된 SPC 문서를 목록에서 빼거나
+        # 한신평이 SPC 이름 검색에 빈 결과를 줄 때(2026-12-14) 빈 목록이 예전 목록을 덮어
+        # 다시 만든 과거 날짜의 회차·유형이 비었다.
+        if hit:
+            have = {d["id"] for d in out["docs"]}
+            out["docs"] += [d for d in hit["data"].get("docs", []) if d["id"] not in have]
+            if not out["nice_table"]:
+                out["nice_table"] = hit["data"].get("nice_table", [])
         self._list_cache[key] = out
         if not out["errors"]:
             disk[key] = {"fetched": today, "data": out}

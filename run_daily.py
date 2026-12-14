@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import math
 import os
+import re
 import traceback
 
 import agencies
@@ -149,6 +150,52 @@ def _target_days(hist: dict, hol, nice_ok: bool = True) -> list[dt.date]:
     return [d]
 
 
+NO_SERIES = "이번 발행 회차가 없어"
+
+
+def _worse(new: dict, old: dict) -> bool:
+    """다시 만든 줄이 예전 줄보다 정보가 적은가(평가 문서를 못 찾아 회차·등급이 빈 경우)."""
+    nq, oq = new.get("Q") or "", old.get("Q") or ""
+    if NO_SERIES in nq and NO_SERIES not in oq and old.get("C"):
+        return True
+    nk, ok = (new.get("checks") or {}).get("K", ""), (old.get("checks") or {}).get("K", "")
+    if "평가사 등급이 다름" in ok and "평가사 등급이 다름" not in nk:   # 한 평가사 문서를 못 찾음
+        return True
+    return "등급 없음" in nk and "등급 없음" not in ok and bool(old.get("K"))
+
+
+def keep_better(old_rows: list[dict], new_rows: list[dict]) -> list[dict]:
+    """다시 만들기(REBUILD)에서 새 줄이 예전 줄보다 나빠졌으면 예전 줄을 쓰되,
+    고친 규칙의 결과(사업지 O, 시공사 옛 이름)만 옮겨 온다.
+    (2026-12-14: 평가사 목록이 비어 다시 만든 날짜 약 190줄의 회차·유형이 빈 일 이후)"""
+    from build import same_company
+    pool: dict = {}
+    for o in old_rows:
+        pool.setdefault((o.get("A"), str(o.get("F")), str(o.get("G"))), []).append(o)
+    out = []
+    for n in new_rows:
+        cand = pool.get((n.get("A"), str(n.get("F")), str(n.get("G"))))
+        if not cand:
+            # 예전에 없던 줄인데 평가 문서도 못 찾았다 -> 예전엔 문서로 '아니오'였던 SPC일 가능성이 커서 넣지 않는다
+            if NO_SERIES not in (n.get("Q") or ""):
+                out.append(n)
+            continue
+        o = cand.pop(0)
+        if not _worse(n, o):
+            out.append(n)
+            continue
+        r = dict(o, checks=dict(o.get("checks") or {}))
+        ch = r["checks"]
+        if "O" in ch and n.get("O") and "O" not in (n.get("checks") or {}):
+            r["O"] = n["O"]
+            ch.pop("O")
+        m = re.match(r"장부 직전 줄 시공사\((.*)\)와 다름$", ch.get("J", ""))
+        if m and same_company(m.group(1), r.get("J")):
+            ch.pop("J")
+        out.append(r)
+    return out
+
+
 def main():
     hol = holidays()
     hist = load_json(HIST, {})
@@ -183,10 +230,13 @@ def main():
             rec = {c: clean(r[c]) for c in "ABCDEFGHIJKLMNOPQ"}
             rec.update(verdict=r["verdict"], checks=r["checks"] or {})
             rows.append(rec)
-            if r["verdict"] == "예":
+        rb = os.environ.get("REBUILD", "").strip()
+        if rb and hist.get(d.isoformat()):
+            rows = keep_better(hist[d.isoformat()], rows)
+        for rec in rows:
+            if rec["verdict"] == "예":
                 table.update(rec)
         hist[d.isoformat()] = rows
-        rb = os.environ.get("REBUILD", "").strip()
         if rb:
             log_rb = load_json(REBUILD_DONE, {})
             log_rb[rb] = sorted(set(log_rb.get(rb, [])) | {d.isoformat()})
