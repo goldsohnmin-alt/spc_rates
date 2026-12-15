@@ -18,7 +18,7 @@ from rates import issues_on, norm_spc
 from spc_db import SpcDb
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
-COLS = "ABCDEFGHIJKLMNOPQ"
+COLS = "ABCDEFGHIJKLMNOPQR"   # R 차주(시행사): 장부 밖 참고 칸(2026-12-15)
 
 
 # 평가사 조회 없이 바로 빼는 규칙 (2026-11-19 사용자 확정, 근거: 판정한 SPC 1,139개)

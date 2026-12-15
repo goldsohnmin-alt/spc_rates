@@ -269,6 +269,9 @@ class Builder:
         if ev["errors"] and (verdict == "확인 필요" or not v.get("C")):
             notes += list(dict.fromkeys(ev["errors"]))
         v["Q"] = "; ".join(notes) or None
+        # R: 차주(시행사). 장부(A~Q) 밖 참고 칸이라 노란 표시는 하지 않는다(2026-12-15)
+        v["R"] = next((d.get("borrower") for d in [r["match"] for r in S] + [r["latest"] for r in S]
+                       if d and d.get("borrower")), None)
         return o
 
 

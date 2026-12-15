@@ -185,6 +185,7 @@ def keep_better(old_rows: list[dict], new_rows: list[dict]) -> list[dict]:
             out.append(n)
             continue
         r = dict(o, checks=dict(o.get("checks") or {}))
+        r["R"] = n.get("R") or o.get("R")      # 차주는 새로 찾은 값을 쓴다
         ch = r["checks"]
         if "O" in ch and n.get("O") and "O" not in (n.get("checks") or {}):
             r["O"] = n["O"]
@@ -227,7 +228,7 @@ def main():
             continue
         rows = []
         for r in df.to_dict("records"):
-            rec = {c: clean(r[c]) for c in "ABCDEFGHIJKLMNOPQ"}
+            rec = {c: clean(r[c]) for c in "ABCDEFGHIJKLMNOPQR"}
             rec.update(verdict=r["verdict"], checks=r["checks"] or {})
             rows.append(rec)
         rb = os.environ.get("REBUILD", "").strip()

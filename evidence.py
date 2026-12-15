@@ -18,6 +18,7 @@ import re
 
 import requests
 
+import borrower
 import kis_pdf
 import kr_pdf
 import nice_pdf
@@ -38,6 +39,11 @@ def active_sources() -> tuple[str, ...]:
     return tuple(s for s in SOURCES if s != "kr" or USE_KR)
 KR_PAUSE = 5.0   # 한기평 요청 간격(초). 2026-11-20 시험: 2초 간격까지 64건 무사, 1초 간격에서 막힘(429)
 KR_BACK, KR_AHEAD = 120, 30   # 발행일 기준 앞 120일 ~ 뒤 30일 평가 공시를 본다
+
+
+def _text(src: str, pdf: str) -> str:
+    return (nice_pdf.read_text(pdf) if src == "nice" else kr_pdf.read_text(pdf, 2) if src == "kr"
+            else kis_pdf.read_text(pdf))
 
 
 def _ymd(d) -> str:
@@ -229,6 +235,14 @@ class Evidence:
                 j["site_v"] = SITE_V
                 with open(js, "w", encoding="utf-8") as f:
                     json.dump(j, f, ensure_ascii=False)
+            # 차주(시행사) 칸을 만든 뒤(2026-12-15) 예전에 읽은 문서는 한 번 다시 읽어 차주를 찾는다
+            if "borrower" not in j and os.path.exists(pdf):
+                try:
+                    j["borrower"] = borrower.find(_text(src, pdf))
+                except Exception:
+                    j["borrower"] = None
+                with open(js, "w", encoding="utf-8") as f:
+                    json.dump(j, f, ensure_ascii=False)
             return j
         if not os.path.exists(pdf):
             if src == "kr" and getattr(self, "_kr_down", ""):
@@ -243,10 +257,10 @@ class Evidence:
                 raise
             if not ok:
                 return None
-        parsed = (nice_pdf.parse(nice_pdf.read_text(pdf)) if src == "nice"
-                  else kr_pdf.parse(kr_pdf.read_text(pdf, 2)) if src == "kr"
-                  else kis_pdf.parse(kis_pdf.read_text(pdf)))
-        parsed.update(src=src, doc_id=doc["id"], doc_date=doc["date"])
+        text = _text(src, pdf)
+        parsed = (nice_pdf.parse(text) if src == "nice" else kr_pdf.parse(text) if src == "kr"
+                  else kis_pdf.parse(text))
+        parsed.update(src=src, doc_id=doc["id"], doc_date=doc["date"], borrower=borrower.find(text))
         with open(js, "w", encoding="utf-8") as f:
             json.dump(parsed, f, ensure_ascii=False)
         return parsed
