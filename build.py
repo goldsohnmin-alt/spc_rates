@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -53,6 +54,34 @@ def same_company(a, b) -> bool:
     return x == y or FORMER_NAMES.get(x) == y or FORMER_NAMES.get(y) == x
 
 
+# 시공사 말고 등급을 좌우할 수 있는 신용보강(2026-12-16 케이아이에스춘천집단2호: 포스코이앤씨 보증 건이
+# 건설공제조합 보증·NH투자증권 매입보장으로 A1이 되어 포스코 등급이 오른 것처럼 보였다)
+_ENH_ORG = (r"((?:㈜|\(주\))?[가-힣A-Za-z0-9]{1,20}(?:증권|은행|캐피탈|생명|화재|손해보험|금융지주)(?:㈜|\(주\))?"
+            r"|건설공제조합|전문건설공제조합|주택도시보증공사|HUG|신용보증기금|서울보증보험|에스지아이서울보증)")
+_ENH_WORD = r"(매입\s*보장|매입\s*약정|매입\s*확약|인수\s*약정|인수\s*확약|신용\s*공여|지급\s*보증|채무이행\s*지급보증|보증)"
+_ENH_RE = re.compile(_ENH_ORG + r"[^/]{0,12}?" + _ENH_WORD)
+
+
+RATING_ORDER = {k: i for i, k in enumerate(["A1", "A2+", "A2", "A2-", "A3+", "A3", "A3-", "B+", "B", "B-", "C", "D"])}
+
+
+def other_enhancers(factors: list[str], builder: str | None) -> list[str]:
+    """등급 근거 문장 중 시공사가 아닌 금융기관·보증기관의 보강 주체 이름."""
+    out = []
+    b = bare(builder)
+    for f in factors:
+        for m in _ENH_RE.finditer(f):
+            org = m.group(1)
+            if b and (b in bare(org) or bare(org) in b):
+                continue
+            name = re.sub(r"\s+", "", org)
+            if name.startswith(("유동화", "본", "당", "동")):
+                continue
+            if name not in out:
+                out.append(name)
+    return out
+
+
 def days_between(a: dt.date, b: dt.date) -> int:
     return (b - a).days
 
@@ -76,6 +105,32 @@ class Builder:
         for k, v in ARRANGER_ALIAS.items():
             self.arrangers[bare(k)] = v
         self.led_names = {norm_spc(r["A"]): r["A"] for r in ledger.rows}
+        # 시공사별 평소 등급(SPC 표에서 가장 많은 등급): 시공사 외 보강으로 등급이 올라간 줄을 찾는 데 쓴다
+        ks: dict[str, Counter] = {}
+        for r in ledger.rows:
+            if r.get("J") and r.get("K") in RATING_ORDER:
+                ks.setdefault(bare(r["J"]), Counter())[r["K"]] += 1
+        self.builder_k = {b: c.most_common(1)[0][0] for b, c in ks.items()}
+        # 해마다 따로(시공사 등급은 바뀐다: 2020년 HDC A2+ -> 지금 A2). 장부 기록(history.json)에서 센다
+        self.builder_k_year: dict[tuple[str, str], str] = {}
+        try:
+            import json, os
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "history.json"),
+                      encoding="utf-8") as f:
+                hist = json.load(f)
+            ky: dict[tuple[str, str], Counter] = {}
+            for d, rs in hist.items():
+                for r in rs:
+                    if r.get("J") and r.get("K") in RATING_ORDER and "K" not in (r.get("checks") or {}):
+                        ky.setdefault((bare(r["J"]), d[:4]), Counter())[r["K"]] += 1
+            self.builder_k_year = {k: c.most_common(1)[0][0] for k, c in ky.items() if sum(c.values()) >= 3}
+        except (OSError, ValueError):
+            pass
+
+    def usual_rating(self, builder, day) -> str | None:
+        b, y = bare(builder), str(day)[:4]
+        return (self.builder_k_year.get((b, y)) or self.builder_k_year.get((b, str(int(y) - 1)))
+                or self.builder_k.get(b))
 
     # ---- 시공사 찾기 ------------------------------------------------------
     def find_builder(self, text: str, extra: list[str] = ()) -> str | None:
@@ -221,6 +276,13 @@ class Builder:
             chk["K"] = "등급 없음"
         elif len(set(k_agency)) > 1:
             chk["K"] = f"평가사 등급이 다름: {', '.join(dict.fromkeys(k_agency))}"
+        else:
+            # 등급이 그 시공사의 평소 등급보다 높고, 시공사 말고 금융기관·보증기관 보강이 있으면 노란색
+            usual = self.usual_rating(builder, F)
+            others = other_enhancers(factors, builder)
+            if others and usual and RATING_ORDER.get(v["K"], 99) < RATING_ORDER[usual]:
+                chk["K"] = (f"시공사 평소 등급({usual})보다 높음: 시공사 외 신용보강 반영 가능"
+                            f"({', '.join(others)})")
         v["L"] = None
         # M·N
         rr = rate_range(trades)
